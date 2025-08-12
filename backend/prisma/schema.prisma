@@ -1,0 +1,193 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum TechnicalSource {
+  LEETCODE
+  CUSTOM
+}
+
+enum SubmissionVerdict {
+  ACCEPTED
+  WRONG_ANSWER
+  TIME_LIMIT
+  RUNTIME_ERROR
+  COMPILE_ERROR
+  SYSTEM_ERROR
+}
+
+enum PracticeMode {
+  AUDIO
+  VIDEO
+  TEXT
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  role          UserRole @default(USER)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  resumeAnalyses          ResumeAnalysis[]
+  aptitudeAttempts        AptitudeAttempt[]
+  technicalSubmissions    TechnicalSubmission[]
+  communicationPractices  CommunicationPractice[]
+  hrAnswers               HrAnswer[]
+
+  createdAptitudeQuestions AptitudeQuestion[] @relation("AptitudeQuestionCreatedBy")
+  createdTechnicalQuestions TechnicalQuestion[] @relation("TechnicalQuestionCreatedBy")
+  createdHRQuestions        HRQuestion[] @relation("HRQuestionCreatedBy")
+}
+
+model ResumeAnalysis {
+  id               String   @id @default(cuid())
+  user             User     @relation(fields: [userId], references: [id])
+  userId           String
+  originalFileName String
+  storagePath      String
+  textContent      String
+  jobTitle         String?
+  jobDescription   String?
+  atsScore         Int
+  suggestions      Json
+  keywordsMatched  Json
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model AptitudeQuestion {
+  id                   String   @id @default(cuid())
+  category             String
+  question             String
+  options              Json
+  correctOptionIndex   Int
+  solutionExplanation  String?
+  createdByUser        User?    @relation("AptitudeQuestionCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId      String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  attempts             AptitudeAttempt[]
+}
+
+model AptitudeAttempt {
+  id              String   @id @default(cuid())
+  user            User     @relation(fields: [userId], references: [id])
+  userId          String
+  question        AptitudeQuestion @relation(fields: [questionId], references: [id])
+  questionId      String
+  selectedIndex   Int
+  isCorrect       Boolean
+  timeTakenSec    Int
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model TechnicalQuestion {
+  id            String          @id @default(cuid())
+  source        TechnicalSource @default(CUSTOM)
+  title         String
+  slug          String?         @unique
+  difficulty    Difficulty
+  prompt        String
+  starterCode   Json?           // { js: string, py: string, java: string }
+  testCases     Json?           // [{ input: string, output: string }]
+  constraints   String?
+  createdByUser User?           @relation("TechnicalQuestionCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  submissions   TechnicalSubmission[]
+}
+
+model TechnicalSubmission {
+  id             String    @id @default(cuid())
+  user           User      @relation(fields: [userId], references: [id])
+  userId         String
+  question       TechnicalQuestion @relation(fields: [questionId], references: [id])
+  questionId     String
+  language       String
+  code           String
+  verdict        SubmissionVerdict
+  score          Int
+  runtimeMs      Int?
+  memoryKb       Int?
+  testResults    Json?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([questionId])
+}
+
+model HRQuestion {
+  id            String   @id @default(cuid())
+  question      String
+  tags          String[]
+  createdByUser User?    @relation("HRQuestionCreatedBy", fields: [createdByUserId], references: [id])
+  createdByUserId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  answers       HrAnswer[]
+}
+
+model HrAnswer {
+  id          String     @id @default(cuid())
+  user        User       @relation(fields: [userId], references: [id])
+  userId      String
+  question    HRQuestion @relation(fields: [questionId], references: [id])
+  questionId  String
+  answerText  String?
+  score       Int?
+  feedback    String?
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CommunicationPractice {
+  id              String       @id @default(cuid())
+  user            User         @relation(fields: [userId], references: [id])
+  userId          String
+  mode            PracticeMode
+  questionPrompt  String?
+  mediaUrl        String?
+  transcript      String?
+  sentiment       Float?
+  paceWpm         Float?
+  vocabularyScore Float?
+  feedback        String?
+  durationSec     Int?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
